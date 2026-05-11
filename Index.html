@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fund Structure</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d0f14;
+    --surface:   #141720;
+    --border:    rgba(255,255,255,0.08);
+    --gold:      #c9a84c;
+    --gold-dim:  #8a6e30;
+    --text:      #e8e4dc;
+    --muted:     #7a7870;
+    --purple:    #7c6cdc;
+    --teal:      #3ab89a;
+    --amber:     #d4923a;
+    --blue:      #4a8fd4;
+    --gray:      #5a5e6a;
+    --line:      rgba(201,168,76,0.35);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* subtle grid texture */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    text-align: center;
+    padding: 48px 24px 32px;
+    position: relative; z-index: 1;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text);
+  }
+
+  header h1 span { color: var(--gold); }
+
+  header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 0 auto; width: fit-content; margin-bottom: 32px;
+  }
+  .divider span { width: 48px; height: 1px; background: var(--gold-dim); }
+  .divider i { color: var(--gold); font-size: 10px; }
+
+  /* ── Diagram canvas ── */
+  .canvas {
+    position: relative;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+    z-index: 1;
+  }
+
+  /* SVG connector layer */
+  .connectors {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* ── Tile base ── */
+  .tile {
+    position: absolute;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 12px 10px;
+    user-select: none;
+    backdrop-filter: blur(4px);
+  }
+
+  .tile:hover {
+    transform: translateY(-3px) scale(1.03);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    z-index: 10;
+  }
+
+  .tile .label {
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    margin-bottom: 4px;
+  }
+
+  .tile .sub {
+    font-size: 10.5px;
+    font-weight: 400;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.03em;
+  }
+
+  /* colour variants */
+  .tile.purple  { background: rgba(124,108,220,0.15); border-color: rgba(124,108,220,0.5); }
+  .tile.purple .label { color: #b0a4f0; }
+  .tile.purple:hover { border-color: #7c6cdc; box-shadow: 0 12px 40px rgba(124,108,220,0.3); }
+
+  .tile.teal    { background: rgba(58,184,154,0.12); border-color: rgba(58,184,154,0.4); }
+  .tile.teal .label { color: #7dd9c0; }
+  .tile.teal:hover { border-color: #3ab89a; box-shadow: 0 12px 40px rgba(58,184,154,0.25); }
+
+  .tile.amber   { background: rgba(212,146,58,0.12); border-color: rgba(212,146,58,0.4); }
+  .tile.amber .label { color: #e8b86a; }
+  .tile.amber:hover { border-color: #d4923a; box-shadow: 0 12px 40px rgba(212,146,58,0.25); }
+
+  .tile.blue    { background: rgba(74,143,212,0.12); border-color: rgba(74,143,212,0.4); }
+  .tile.blue .label { color: #8cbce8; }
+  .tile.blue:hover { border-color: #4a8fd4; box-shadow: 0 12px 40px rgba(74,143,212,0.25); }
+
+  .tile.gray    { background: rgba(90,94,106,0.18); border-color: rgba(90,94,106,0.45); }
+  .tile.gray .label { color: #a8acb8; }
+  .tile.gray:hover { border-color: #8a8e9a; box-shadow: 0 12px 40px rgba(90,94,106,0.3); }
+
+  .tile.gold    { background: rgba(201,168,76,0.12); border-color: rgba(201,168,76,0.5); }
+  .tile.gold .label { color: #e4c97a; }
+  .tile.gold:hover { border-color: #c9a84c; box-shadow: 0 12px 40px rgba(201,168,76,0.3); }
+
+  /* click ripple */
+  .tile:active { transform: translateY(-1px) scale(1.01); }
+
+  /* ── Modal ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s;
+    padding: 24px;
+  }
+  .overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: #181c26;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px;
+    max-width: 520px; width: 100%;
+    padding: 36px 40px;
+    position: relative;
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.28s ease;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+  }
+  .overlay.open .modal { transform: translateY(0) scale(1); }
+
+  .modal-accent {
+    width: 36px; height: 3px;
+    border-radius: 2px;
+    margin-bottom: 20px;
+  }
+
+  .modal h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px; font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .modal .role-tag {
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 18px;
+  }
+
+  .modal p {
+    font-size: 14.5px; line-height: 1.75;
+    color: rgba(232,228,220,0.82);
+    margin-bottom: 14px;
+  }
+
+  .modal ul {
+    list-style: none;
+    margin-bottom: 14px;
+  }
+  .modal ul li {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: rgba(232,228,220,0.75);
+    padding: 5px 0 5px 18px;
+    position: relative;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .modal ul li::before {
+    content: '›';
+    position: absolute; left: 0;
+    color: var(--gold);
+    font-size: 16px; line-height: 1.4;
+  }
+
+  .close-btn {
+    position: absolute; top: 16px; right: 20px;
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 22px; line-height: 1;
+    transition: color 0.15s;
+  }
+  .close-btn:hover { color: var(--text); }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex; gap: 24px; flex-wrap: wrap;
+    justify-content: center;
+    padding: 20px 24px;
+    max-width: 820px; margin: 0 auto;
+    border-top: 1px solid var(--border);
+    position: relative; z-index: 1;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; color: var(--muted);
+  }
+  .legend-line { width: 28px; height: 1px; }
+  .legend-line.solid { background: rgba(201,168,76,0.5); }
+  .legend-line.dashed {
+    background: none;
+    border-top: 1px dashed rgba(201,168,76,0.35);
+  }
+
+  /* ── Diagram positioning — fluid, % based ── */
+  .diagram-wrap {
+    position: relative;
+    width: 100%;
+    height: 620px; /* base; JS adjusts on resize */
+  }
+
+  /* hint text */
+  .hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    margin-bottom: 16px;
+    position: relative; z-index: 1;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Fund <span>Structure</span></h1>
+  <p>How a managed fund operates</p>
+</header>
+<div class="divider"><span></span><i>◆</i><span></span></div>
+
+<p class="hint">Click any tile to learn about that party's role</p>
+
+<div class="canvas">
+  <div class="diagram-wrap" id="diagram">
+
+    <svg class="connectors" id="svg-connectors" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="rgba(201,168,76,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="arr-dim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="rgba(201,168,76,0.3)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <!-- lines drawn by JS -->
+    </svg>
+
+    <!-- Row 1: Investors -->
+    <div class="tile blue" id="t-investors"
+         style="width:190px;height:60px;top:0;left:50%;transform:translateX(-50%)"
+         onclick="open_modal('investors')">
+      <div class="label">Investors</div>
+      <div class="sub">Subscribe &amp; redeem units</div>
+    </div>
+
+    <!-- Row 2: Trustee -->
+    <div class="tile purple" id="t-trustee"
+         style="width:210px;height:68px;top:108px;left:50%;transform:translateX(-50%)"
+         onclick="open_modal('trustee')">
+      <div class="label">Trustee</div>
+      <div class="sub">Legal title · fund oversight</div>
+    </div>
+
+    <!-- Row 3: Service providers -->
+    <div class="tile teal" id="t-custodian"
+         style="width:158px;height:64px;top:262px;left:0"
+         onclick="open_modal('custodian')">
+      <div class="label">Custodian</div>
+      <div class="sub">Safekeeps assets</div>
+    </div>
+
+    <div class="tile teal" id="t-admin"
+         style="width:158px;height:64px;top:262px;left:50%;transform:translateX(-50%)"
+         onclick="open_modal('admin')">
+      <div class="label">Administrator</div>
+      <div class="sub">NAV · registry · reporting</div>
+    </div>
+
+    <div class="tile teal" id="t-invmgr"
+         style="width:158px;height:64px;top:262px;right:0"
+         onclick="open_modal('invmgr')">
+      <div class="label">Investment Manager</div>
+      <div class="sub">Manages the portfolio</div>
+    </div>
+
+    <!-- Row 4: Supporting -->
+    <div class="tile amber" id="t-auditor"
+         style="width:158px;height:58px;top:406px;left:50%;transform:translateX(-50%)"
+         onclick="open_modal('auditor')">
+      <div class="label">Auditor</div>
+      <div class="sub">Independent review</div>
+    </div>
+
+    <div class="tile amber" id="t-assets"
+         style="width:158px;height:58px;top:406px;left:0"
+         onclick="open_modal('assets')">
+      <div class="label">Fund Assets</div>
+      <div class="sub">Held in custody</div>
+    </div>
+
+    <div class="tile amber" id="t-markets"
+         style="width:158px;height:58px;top:406px;right:0"
+         onclick="open_modal('markets')">
+      <div class="label">Markets</div>
+      <div class="sub">Buy &amp; sell securities</div>
+    </div>
+
+    <!-- Row 5: Beneficiaries -->
+    <div class="tile gray" id="t-bene"
+         style="width:210px;height:60px;top:534px;left:50%;transform:translateX(-50%)"
+         onclick="open_modal('bene')">
+      <div class="label">Beneficiaries</div>
+      <div class="sub">Receive returns &amp; distributions</div>
+    </div>
+
+  </div><!-- /diagram-wrap -->
+</div><!-- /canvas -->
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-line solid"></div> Instructions / direction</div>
+  <div class="legend-item"><div class="legend-line dashed"></div> Reporting / confirmation</div>
+</div>
+
+<!-- ── Modal ── -->
+<div class="overlay" id="overlay" onclick="close_modal(event)">
+  <div class="modal" id="modal">
+    <button class="close-btn" onclick="close_modal_direct()">✕</button>
+    <div class="modal-accent" id="modal-accent"></div>
+    <div class="modal h2-wrap">
+      <h2 id="modal-title"></h2>
+      <p class="role-tag" id="modal-tag"></p>
+      <p id="modal-body"></p>
+      <ul id="modal-list"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {
+  investors: {
+    color: '#4a8fd4',
+    title: 'Investors',
+    tag: 'Capital providers',
+    body: 'Investors are individuals, institutions, or entities who provide capital to the fund by purchasing units or shares. They participate in the fund\'s performance and bear the economic risk of investment.',
+    points: [
+      'Subscribe to the fund by paying capital in exchange for units at the current NAV',
+      'Redeem units at any time (subject to the fund\'s liquidity terms), receiving back the current NAV per unit',
+      'Receive periodic distributions of income or capital gains as declared by the Trustee',
+      'Review reports published by the Administrator and audited financial statements',
+      'May attend unitholder meetings and exercise voting rights on certain resolutions',
+    ]
+  },
+  trustee: {
+    color: '#7c6cdc',
+    title: 'Trustee',
+    tag: 'Central governing party',
+    body: 'The Trustee is the legal owner of the fund\'s assets and the central authority of the structure. It holds assets on trust for the benefit of investors and is responsible for ensuring the fund is operated in accordance with the trust deed and applicable law.',
+    points: [
+      'Holds legal title to all fund assets on behalf of investors (beneficiaries)',
+      'Issues binding instructions to the Custodian, Administrator, and Investment Manager',
+      'Appoints and oversees all service providers, including the Auditor',
+      'Ensures compliance with the fund\'s constitution, investment mandate, and regulatory requirements',
+      'Can terminate service provider appointments and replace them if needed',
+      'Acts as the ultimate decision-maker on matters affecting unitholders\' interests',
+    ]
+  },
+  custodian: {
+    color: '#3ab89a',
+    title: 'Custodian',
+    tag: 'Asset safekeeping',
+    body: 'The Custodian is a specialised financial institution — typically a major bank or trust company — responsible for the physical and legal safekeeping of the fund\'s assets. It acts on the instructions of the Trustee and provides an independent check on asset movements.',
+    points: [
+      'Holds securities, cash, and other assets in segregated accounts in the fund\'s name',
+      'Settles trades placed by the Investment Manager only after verifying Trustee authorisation',
+      'Collects income (dividends, interest, coupons) on behalf of the fund',
+      'Provides regular asset statements to the Administrator and Trustee',
+      'Maintains sub-custodian relationships for assets held in foreign markets',
+      'Acts as an independent control point — no asset can leave without proper authorisation',
+    ]
+  },
+  admin: {
+    color: '#3ab89a',
+    title: 'Fund Administrator',
+    tag: 'Operations & reporting',
+    body: 'The Administrator handles the fund\'s day-to-day operational and accounting functions. It is the operational backbone, producing the numbers that investors and regulators rely on.',
+    points: [
+      'Calculates and publishes the Net Asset Value (NAV) on each valuation date',
+      'Maintains the unit register — recording who owns how many units',
+      'Processes all subscription and redemption requests from investors',
+      'Prepares investor statements, tax reports, and periodic fund reports',
+      'Reconciles the fund\'s records against the Custodian\'s asset statements daily',
+      'Provides data to the Trustee and Investment Manager for oversight purposes',
+    ]
+  },
+  invmgr: {
+    color: '#3ab89a',
+    title: 'Investment Manager',
+    tag: 'Portfolio management',
+    body: 'The Investment Manager (or Fund Manager) is delegated authority by the Trustee to make investment decisions within the fund\'s stated mandate. It is responsible for generating returns for investors.',
+    points: [
+      'Makes buy and sell decisions for securities, within the mandate approved by the Trustee',
+      'Places trade orders with brokers; the Custodian settles those trades independently',
+      'Monitors portfolio risk, concentration limits, and compliance with the investment mandate',
+      'Reports performance and portfolio activity to the Trustee on an agreed schedule',
+      'Cannot move assets directly — all settlements go through the Custodian',
+      'Acts as the investment brain, but remains subordinate to the Trustee\'s oversight',
+    ]
+  },
+  auditor: {
+    color: '#d4923a',
+    title: 'Auditor',
+    tag: 'Independent assurance',
+    body: 'The Auditor is an independent accounting firm appointed (typically by the Trustee) to provide an objective opinion on the fund\'s financial statements and controls. Its independence is essential to investor confidence.',
+    points: [
+      'Conducts an annual audit of the fund\'s financial statements under accounting standards',
+      'Reviews valuation policies and pricing methodologies used by the Administrator',
+      'Tests internal controls and reconciliation processes across all service providers',
+      'Issues an audit opinion included in the annual report distributed to investors',
+      'Reports material findings directly to the Trustee — not to the Investment Manager',
+      'Provides an independent check that the NAV and asset records are accurate and complete',
+    ]
+  },
+  assets: {
+    color: '#d4923a',
+    title: 'Fund Assets',
+    tag: 'The investment portfolio',
+    body: 'Fund assets are the investments and cash held by the fund on behalf of its investors. They are legally owned by the Trustee and physically safekept by the Custodian in segregated accounts, meaning they are protected even if the Custodian itself fails.',
+    points: [
+      'May include equities, bonds, derivatives, cash, real assets, or alternative investments',
+      'Held in the fund\'s name in segregated custody accounts — never mixed with other clients\' assets',
+      'Valued by the Administrator on each valuation date to produce the daily NAV',
+      'Can only be moved (bought/sold/pledged) on the Trustee\'s authorised instructions',
+      'Income generated (dividends, interest) is collected by the Custodian and credited to the fund',
+    ]
+  },
+  markets: {
+    color: '#d4923a',
+    title: 'Markets',
+    tag: 'Execution & counterparties',
+    body: 'Markets represent the exchanges, broker-dealers, and counterparties through which the fund buys and sells its investments. The Investment Manager accesses these markets to implement the portfolio strategy.',
+    points: [
+      'The Investment Manager places orders via approved brokers on organised exchanges or OTC markets',
+      'The Custodian settles all trades — transferring securities and cash with counterparties',
+      'Trade instructions from the Investment Manager must align with Trustee-approved limits',
+      'Settlement typically occurs T+1 or T+2 (one or two business days after the trade date)',
+      'The fund bears market risk — price movements after execution affect the NAV directly',
+    ]
+  },
+  bene: {
+    color: '#5a5e6a',
+    title: 'Beneficiaries',
+    tag: 'Ultimate economic owners',
+    body: 'In trust law, the beneficiaries are those for whose benefit the assets are held. In most managed funds, the investors and beneficiaries are the same people — investors hold units and are the beneficial owners of the fund\'s assets.',
+    points: [
+      'The Trustee holds all fund assets "on trust" for the beneficiaries',
+      'Beneficiaries have a beneficial (economic) interest even though the Trustee has legal title',
+      'This structure protects investors\' assets: if the fund manager or Trustee fails, the assets belong to the beneficiaries — not to those parties\' creditors',
+      'Beneficiaries receive distributions of income and capital as declared by the Trustee',
+      'They have the right to request information, attend meetings, and take action if the Trustee breaches its duties',
+    ]
+  },
+};
+
+function open_modal(key) {
+  const d = DATA[key];
+  document.getElementById('modal-accent').style.background = d.color;
+  document.getElementById('modal-title').textContent = d.title;
+  document.getElementById('modal-title').style.color = d.color;
+  document.getElementById('modal-tag').textContent = d.tag;
+  document.getElementById('modal-body').textContent = d.body;
+  const ul = document.getElementById('modal-list');
+  ul.innerHTML = '';
+  d.points.forEach(p => {
+    const li = document.createElement('li');
+    li.textContent = p;
+    ul.appendChild(li);
+  });
+  document.getElementById('overlay').classList.add('open');
+}
+
+function close_modal(e) {
+  if (e.target === document.getElementById('overlay')) close_modal_direct();
+}
+function close_modal_direct() {
+  document.getElementById('overlay').classList.remove('open');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') close_modal_direct();
+});
+
+/* ── Draw SVG connectors ── */
+function centre(el) {
+  const diagram = document.getElementById('diagram');
+  const dr = diagram.getBoundingClientRect();
+  const r  = el.getBoundingClientRect();
+  return {
+    x: r.left - dr.left + r.width  / 2,
+    y: r.top  - dr.top  + r.height / 2,
+    t: r.top  - dr.top,
+    b: r.top  - dr.top  + r.height,
+    l: r.left - dr.left,
+    r: r.left - dr.left + r.width,
+  };
+}
+
+function makeLine(svg, x1, y1, x2, y2, dashed) {
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+  line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+  line.setAttribute('stroke', dashed ? 'rgba(201,168,76,0.3)' : 'rgba(201,168,76,0.55)');
+  line.setAttribute('stroke-width', '1');
+  if (dashed) line.setAttribute('stroke-dasharray', '5 4');
+  line.setAttribute('marker-end', dashed ? 'url(#arr-dim)' : 'url(#arr)');
+  svg.appendChild(line);
+}
+
+function makePath(svg, d, dashed) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', dashed ? 'rgba(201,168,76,0.3)' : 'rgba(201,168,76,0.55)');
+  path.setAttribute('stroke-width', '1');
+  if (dashed) path.setAttribute('stroke-dasharray', '5 4');
+  path.setAttribute('marker-end', dashed ? 'url(#arr-dim)' : 'url(#arr)');
+  svg.appendChild(path);
+}
+
+function drawConnectors() {
+  const svg = document.getElementById('svg-connectors');
+  // clear old lines (keep defs)
+  while (svg.children.length > 1) svg.removeChild(svg.lastChild);
+
+  const inv  = centre(document.getElementById('t-investors'));
+  const tr   = centre(document.getElementById('t-trustee'));
+  const cust = centre(document.getElementById('t-custodian'));
+  const adm  = centre(document.getElementById('t-admin'));
+  const im   = centre(document.getElementById('t-invmgr'));
+  const aud  = centre(document.getElementById('t-auditor'));
+  const ast  = centre(document.getElementById('t-assets'));
+  const mkt  = centre(document.getElementById('t-markets'));
+  const ben  = centre(document.getElementById('t-bene'));
+
+  // Investors → Trustee
+  makeLine(svg, inv.x, inv.b, tr.x, tr.t, false);
+
+  // Trustee → Custodian
+  makePath(svg, `M${tr.l} ${tr.y} L${cust.r} ${cust.y}`, false);
+
+  // Trustee → Admin
+  makeLine(svg, tr.x, tr.b, adm.t < tr.b ? adm.x : adm.x, adm.t, false);
+
+  // Trustee → Investment Manager
+  makePath(svg, `M${tr.r} ${tr.y} L${im.l} ${im.y}`, false);
+
+  // Trustee → Auditor (dashed appoint)
+  makPath_curved(svg, tr.x, tr.b, aud.x, aud.t, false);
+
+  // Custodian → Fund Assets
+  makeLine(svg, cust.x, cust.b, ast.x, ast.t, false);
+
+  // Inv Manager → Markets
+  makeLine(svg, im.x, im.b, mkt.x, mkt.t, false);
+
+  // Admin ↔ Custodian confirm (dashed)
+  makePath(svg, `M${adm.l} ${adm.y} L${cust.r} ${cust.y}`, true);
+
+  // Admin ↔ Inv Manager (dashed)
+  makePath(svg, `M${adm.r} ${adm.y} L${im.l} ${im.y}`, true);
+
+  // Auditor → Trustee report (dashed)
+  makPath_curved(svg, aud.x, aud.t, tr.x, tr.b, true);
+
+  // Trustee → Beneficiaries (dashed, hold for)
+  makeLine(svg, tr.x + 30, tr.b, ben.x + 30, ben.t, true);
+}
+
+function makPath_curved(svg, x1, y1, x2, y2, dashed) {
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  makePath(svg, `M${x1} ${y1} L${x2} ${y2}`, dashed);
+}
+
+// debounced draw on resize
+let raf;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(drawConnectors);
+});
+
+// set diagram height dynamically
+function setHeight() {
+  const bene = document.getElementById('t-bene');
+  const diagram = document.getElementById('diagram');
+  const dr = diagram.getBoundingClientRect();
+  const r  = bene.getBoundingClientRect();
+  diagram.style.height = (r.bottom - dr.top + 24) + 'px';
+}
+
+window.addEventListener('load', () => { setHeight(); drawConnectors(); });
+window.addEventListener('resize', () => { setHeight(); });
+</script>
+</body>
+</html>
